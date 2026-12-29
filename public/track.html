@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>متابعة الطلب | شركة ميرا ميديكال</title>
+  <link rel="icon" type="image/jpeg" href="/images/mira-medical-logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark">
+          <img src="/images/mira-medical-logo.jpg" alt="لوجو شركة ميرا ميديكال" />
+        </span>
+        <div>
+          <div class="brand-title">شركة ميرا ميديكال</div>
+          <div class="brand-sub">متابعة الطلب</div>
+        </div>
+      </a>
+      <nav class="header-nav">
+        <a href="/" class="nav-link"><span>إرسال ترخيص</span></a>
+        <a href="/admin" class="nav-link"><span>الإدارة</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell" style="max-width:520px;">
+    <section class="page-intro" style="text-align:center;">
+      <h1>متابعة حالة الطلب</h1>
+      <p style="margin:0 auto;">اكتب رقم الطلب أو رقم الموبايل.</p>
+    </section>
+
+    <div class="card card-pad" style="margin-bottom:1.1rem;">
+      <form id="track-form" style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+        <input class="input" id="track-query" type="text" placeholder="مثال: PH-1003 أو 01012345678" style="flex:1 1 200px; text-align:right;" required />
+        <button type="submit" class="btn btn-primary" id="btn-track-search">بحث</button>
+      </form>
+      <div class="alert alert-error" id="track-error" style="margin-top:0.85rem; margin-bottom:0;" role="alert"></div>
+    </div>
+
+    <div id="track-results"></div>
+  </main>
+
+  <script src="/js/utils.js"></script>
+  <script>
+    'use strict';
+    (() => {
+      const { escapeHtml, formatDateTime } = window.PH_UTILS;
+      const form = document.getElementById('track-form');
+      const input = document.getElementById('track-query');
+      const errBox = document.getElementById('track-error');
+      const resultsEl = document.getElementById('track-results');
+
+      async function runSearch(query) {
+        errBox.classList.remove('visible');
+        resultsEl.innerHTML = '';
+        if (!query) return;
+        try {
+          const res = await fetch('/api/track?q=' + encodeURIComponent(query));
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'تعذر البحث الآن.');
+          if (!data.results || !data.results.length) {
+            resultsEl.innerHTML = `<div class="card empty-state"><h3>مفيش طلب بالرقم ده</h3></div>`;
+            return;
+          }
+          resultsEl.innerHTML = data.results.map((item) => {
+            const done = item.status === 'confirmed';
+            return `
+              <article class="card track-card">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem;">
+                  <div>
+                    <h2 style="margin:0 0 0.2rem; font-size:1.1rem; font-weight:800;">${escapeHtml(item.doctorName)}</h2>
+                    <div class="mono" style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(item.id)}</div>
+                  </div>
+                  <span class="status-badge ${done ? 'status-confirmed' : 'status-pending'}">${done ? 'تم ✓' : 'قيد التنفيذ'}</span>
+                </div>
+                <div style="margin-top:0.8rem; font-size:0.8rem; color:var(--text-muted);">
+                  ${done && item.confirmedAt ? 'تم التأكيد: ' + escapeHtml(formatDateTime(item.confirmedAt)) : 'تاريخ الإرسال: ' + escapeHtml(formatDateTime(item.createdAt))}
+                </div>
+              </article>`;
+          }).join('');
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.add('visible');
+        }
+      }
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        runSearch(input.value.trim());
+      });
+    })();
+  </script>
+</body>
+</html>
